@@ -3,6 +3,8 @@
 POSTEALO es una versión personalizada de [Postiz](https://github.com/gitroomhq/postiz-app),
 la herramienta de código abierto para programar publicaciones en redes sociales.
 
+Creada por **Libre y Loco** (logo 4L).
+
 ## Licencia
 
 Este proyecto es un fork de Postiz y, como Postiz, se distribuye bajo la licencia
@@ -37,10 +39,11 @@ Guía oficial: https://docs.postiz.com/providers
 
 Todo lo de la marca vive en la carpeta `postealo/`:
 
-- `postealo/assets/`: logo (`postealo-mark.svg`), logo con texto (`postealo-text.svg`), favicon.
+- `postealo/assets/logo-4l-original.png`: tu logo 4L en alta resolución.
+- `postealo/assets/postealo-logo.png`: el logo que usa la app (512 px), más `favicon.ico` y versiones SVG.
 - `postealo/rebrand.py`: aplica el nombre y los logos a toda la app.
 
-Si cambias el logo, reemplaza los archivos de `postealo/assets/` y corre:
+Si cambias el logo, reemplaza los archivos de `postealo/assets/` (mismo nombre) y corre:
 
 ```bash
 python3 postealo/rebrand.py
