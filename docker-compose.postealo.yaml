@@ -1,0 +1,13 @@
+# POSTEALO: construye la imagen desde este código (con tu marca) en lugar
+# de descargar la imagen oficial de Postiz.
+#
+#   docker compose -f docker-compose.yaml -f docker-compose.postealo.yaml up -d --build
+#
+# Luego abre http://localhost:4007
+services:
+  postiz:
+    image: postealo:local
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    container_name: postealo
