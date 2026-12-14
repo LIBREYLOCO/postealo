@@ -67,15 +67,20 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
   oneTimeToken = true;
 
   isBetweenSteps = false;
-  scopes = [
-    'openid',
-    'profile',
-    'w_member_social',
-    'r_basicprofile',
-    'rw_organization_admin',
-    'w_organization_social',
-    'r_organization_social',
-  ];
+  // POSTEALO: LINKEDIN_SCOPES (space separated) lets a self-serve app
+  // ("Share on LinkedIn" + "Sign In with OpenID Connect") post as the member
+  // without the Advertising / Community Management API approval
+  scopes = process.env.LINKEDIN_SCOPES
+    ? process.env.LINKEDIN_SCOPES.split(/[\s,]+/).filter(Boolean)
+    : [
+        'openid',
+        'profile',
+        'w_member_social',
+        'r_basicprofile',
+        'rw_organization_admin',
+        'w_organization_social',
+        'r_organization_social',
+      ];
   override maxConcurrentJob = 8; // LinkedIn limits are daily budgets
   refreshWait = true;
   refreshRepeat = true;
@@ -180,7 +185,7 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
       expiresIn: expires_in,
       name,
       picture: picture || '',
-      username: vanityName,
+      username: vanityName || id,
     };
   }
 
@@ -260,7 +265,7 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
       expiresIn,
       name,
       picture,
-      username: vanityName,
+      username: vanityName || id,
     };
   }
 
