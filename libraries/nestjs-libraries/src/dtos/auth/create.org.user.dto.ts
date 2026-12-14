@@ -43,11 +43,12 @@ export class CreateOrgUserDto {
   @ValidateIf((o) => o.provider === 'LOCAL' || !o.providerToken)
   email: string;
 
+  // POSTEALO: optional, the workspace gets a default name when left empty
+  @ValidateIf((o) => !!o.company)
   @IsString()
-  @IsDefined()
   @MinLength(3)
   @MaxLength(128)
-  company: string;
+  company?: string;
 
   datafast_visitor_id: string;
 

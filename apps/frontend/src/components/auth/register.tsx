@@ -42,7 +42,11 @@ type Inputs = {
   providerToken: string;
   provider: string;
 };
-export function Register() {
+export function Register({
+  registrationClosed,
+}: {
+  registrationClosed?: boolean;
+}) {
   const getQuery = useSearchParams();
   const fetch = useFetch();
   const [provider] = useState(getQuery?.get('provider')?.toUpperCase());
@@ -74,6 +78,25 @@ export function Register() {
   }
   if (!show) {
     return <LoadingComponent />;
+  }
+  // POSTEALO: a sign-in account not linked yet, with registration closed
+  if (registrationClosed) {
+    return (
+      <div className="flex flex-col gap-[16px] text-[16px]">
+        <h1 className="text-[32px] font-[500]">Cuenta no conectada</h1>
+        <div>
+          Esta cuenta de {provider === 'GOOGLE' ? 'Google' : provider} todavía
+          no está conectada a POSTEALO.
+        </div>
+        <div className="text-textItemBlur">
+          Entra con tu correo y contraseña y conéctala en Ajustes &gt;
+          Autenticación &gt; Conectar Google. Después podrás entrar con un clic.
+        </div>
+        <Link className="underline hover:font-bold" href="/auth/login">
+          Entrar con correo y contraseña
+        </Link>
+      </div>
+    );
   }
   return (
     <RegisterAfter token={code} provider={provider?.toUpperCase() || 'LOCAL'} />
@@ -230,12 +253,11 @@ export function RegisterAfter({
                   </>
                 )}
                 <Input
-                  label="Company"
-                  translationKey="label_company"
+                  label="Empresa (opcional)"
                   {...form.register('company')}
                   autoComplete="off"
                   type="text"
-                  placeholder={t('label_company', 'Company')}
+                  placeholder="Empresa (opcional)"
                 />
               </div>
               <div className={clsx('text-[12px]')}>

@@ -12,10 +12,12 @@ export const metadata: Metadata = {
 };
 export default async function Auth(params: {searchParams: Promise<{provider: string}>}) {
   const t = await getT();
+  let registrationClosed = false;
   if (process.env.DISABLE_REGISTRATION === 'true') {
     const canRegister = (
       await (await internalFetch('/auth/can-register')).json()
     ).register;
+    registrationClosed = !canRegister;
     if (!canRegister && !(await params?.searchParams)?.provider) {
       return (
         <>
@@ -31,5 +33,5 @@ export default async function Auth(params: {searchParams: Promise<{provider: str
       );
     }
   }
-  return <Register />;
+  return <Register registrationClosed={registrationClosed} />;
 }
