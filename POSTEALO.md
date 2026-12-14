@@ -58,3 +58,16 @@ git fetch upstream
 git merge upstream/main
 python3 postealo/rebrand.py   # vuelve a aplicar la marca a los textos nuevos
 ```
+
+## Publicar en tu VPS
+
+GitHub construye la imagen automáticamente en cada cambio de `main`
+(`ghcr.io/libreyloco/postealo:latest`, ver `.github/workflows/postealo-image.yml`).
+En el VPS (Ubuntu/Debian), con el dominio apuntando a la IP del VPS:
+
+```bash
+git clone https://github.com/LIBREYLOCO/postealo.git && cd postealo
+bash deploy/install.sh postealo.tudominio.com
+```
+
+Para actualizar: `git pull && bash deploy/install.sh`.

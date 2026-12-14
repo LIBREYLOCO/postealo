@@ -1,0 +1,59 @@
+# POSTEALO en tu VPS (se usa ENCIMA de docker-compose.yaml):
+#
+#   docker compose -f docker-compose.yaml -f deploy/docker-compose.vps.yaml --env-file deploy/.env up -d
+#
+# - Usa la imagen que GitHub construye (no compila en el VPS).
+# - Caddy pone HTTPS automático para tu dominio.
+# - Nada de la app queda expuesto directo a internet salvo Caddy (80/443).
+services:
+  postiz:
+    image: ${POSTEALO_IMAGE:-ghcr.io/libreyloco/postealo:latest}
+    container_name: postealo
+    ports: !reset []
+    expose:
+      - '5000'
+    environment:
+      MAIN_URL: 'https://${POSTEALO_DOMAIN}'
+      FRONTEND_URL: 'https://${POSTEALO_DOMAIN}'
+      NEXT_PUBLIC_BACKEND_URL: 'https://${POSTEALO_DOMAIN}/api'
+      JWT_SECRET: '${JWT_SECRET:?falta JWT_SECRET en deploy/.env}'
+      DATABASE_URL: 'postgresql://postiz-user:${POSTGRES_PASSWORD}@postiz-postgres:5432/postiz-db-local'
+      DISABLE_REGISTRATION: '${DISABLE_REGISTRATION:-false}'
+      OPENAI_API_KEY: '${OPENAI_API_KEY:-}'
+    networks:
+      - postiz-network
+      - temporal-network
+      - web
+
+  postiz-postgres:
+    environment:
+      POSTGRES_PASSWORD: '${POSTGRES_PASSWORD:?falta POSTGRES_PASSWORD en deploy/.env}'
+
+  # herramienta de depuración: apagada en producción
+  spotlight:
+    profiles: [debug]
+
+  caddy:
+    image: caddy:2
+    container_name: postealo-caddy
+    restart: always
+    ports:
+      - '80:80'
+      - '443:443'
+    environment:
+      POSTEALO_DOMAIN: '${POSTEALO_DOMAIN:?falta POSTEALO_DOMAIN en deploy/.env}'
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      - web
+    depends_on:
+      - postiz
+
+volumes:
+  caddy-data:
+  caddy-config:
+
+networks:
+  web:

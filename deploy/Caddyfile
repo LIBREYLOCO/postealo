@@ -1,0 +1,7 @@
+{$POSTEALO_DOMAIN} {
+	encode gzip
+	request_body {
+		max_size 1GB
+	}
+	reverse_proxy postealo:5000
+}
