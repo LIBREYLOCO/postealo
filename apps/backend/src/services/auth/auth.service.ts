@@ -499,10 +499,18 @@ export class AuthService {
     if (!user) {
       throw new Error('Invalid user');
     }
-    const checkExists = await this._userService.getUserByProvider(
-      user.id,
-      provider as Provider
-    );
+    const checkExists =
+      (await this._userService.getUserByProvider(
+        user.id,
+        provider as Provider
+      )) ||
+      // POSTEALO: an email/password account that linked its Google login
+      (provider === Provider.GOOGLE
+        ? await this._userService.getUserByProvider(
+            `${GOOGLE_LINK_PREFIX}${user.id}`,
+            Provider.LOCAL
+          )
+        : null);
     if (checkExists) {
       // Existing user signing in via OAuth while holding a valid team invite.
       // This path bypasses routeAuth, so join the inviting org here too (OAuth
