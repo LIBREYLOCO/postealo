@@ -28,10 +28,13 @@ export class AuthService {
     private _attributionService: AttributionService,
     private _trackService: TrackService
   ) {}
-  async canRegister(provider: string) {
+  // POSTEALO: with registration closed, a valid team invite still lets the
+  // invited person create their account (invite-only registration)
+  async canRegister(provider: string, invited = false) {
     if (
       process.env.DISABLE_REGISTRATION !== 'true' ||
-      provider === Provider.GENERIC
+      provider === Provider.GENERIC ||
+      invited
     ) {
       return true;
     }
@@ -60,7 +63,12 @@ export class AuthService {
           throw new Error('Email already exists');
         }
 
-        if (!(await this.canRegister(provider))) {
+        if (
+          !(await this.canRegister(
+            provider,
+            !!addToOrg && typeof addToOrg !== 'boolean'
+          ))
+        ) {
           throw new Error('Registration is disabled');
         }
 
@@ -128,7 +136,8 @@ export class AuthService {
       body as CreateOrgUserDto,
       ip,
       userAgent,
-      pixel
+      pixel,
+      !!addToOrg && typeof addToOrg !== 'boolean'
     );
 
     const addedOrg =
@@ -176,7 +185,8 @@ export class AuthService {
     body: CreateOrgUserDto,
     ip: string,
     userAgent: string,
-    pixel?: ReturnType<TrackService['identify']>
+    pixel?: ReturnType<TrackService['identify']>,
+    invited = false
   ) {
     const providerInstance = this._providerManager.getProvider(provider);
     const providerToken = await this.loadProviderToken(
@@ -208,7 +218,7 @@ export class AuthService {
       }
     }
 
-    if (!(await this.canRegister(provider))) {
+    if (!(await this.canRegister(provider, invited))) {
       throw new Error('Registration is disabled');
     }
 

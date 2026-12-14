@@ -42,9 +42,16 @@ export class AuthController {
   ) {}
 
   @Get('/can-register')
-  async canRegister() {
+  async canRegister(@Req() req: Request) {
+    // POSTEALO: the frontend forwards the team invite cookie, if any
+    const invite = req.headers['x-invite'] || req?.cookies?.org;
     return {
-      register: await this._authService.canRegister(Provider.LOCAL as string),
+      register: await this._authService.canRegister(
+        Provider.LOCAL as string,
+        !!this._authService.getOrgFromCookie(
+          typeof invite === 'string' ? invite : undefined
+        )
+      ),
     };
   }
 

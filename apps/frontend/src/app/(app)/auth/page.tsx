@@ -1,4 +1,5 @@
 import { internalFetch } from '@gitroom/helpers/utils/internal.fetch';
+import { cookies } from 'next/headers';
 export const dynamic = 'force-dynamic';
 import { Register } from '@gitroom/frontend/components/auth/register';
 import { Metadata } from 'next';
@@ -14,8 +15,14 @@ export default async function Auth(params: {searchParams: Promise<{provider: str
   const t = await getT();
   let registrationClosed = false;
   if (process.env.DISABLE_REGISTRATION === 'true') {
+    // POSTEALO: a team invite (org cookie) may register while it is closed
+    const invite = (await cookies()).get('org')?.value;
     const canRegister = (
-      await (await internalFetch('/auth/can-register')).json()
+      await (
+        await internalFetch('/auth/can-register', {
+          headers: invite ? { 'x-invite': invite } : {},
+        })
+      ).json()
     ).register;
     registrationClosed = !canRegister;
     if (!canRegister && !(await params?.searchParams)?.provider) {
