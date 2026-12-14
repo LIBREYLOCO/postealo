@@ -30,11 +30,18 @@ export class AuthService {
   ) {}
   // POSTEALO: with registration closed, a valid team invite still lets the
   // invited person create their account (invite-only registration)
-  async canRegister(provider: string, invited = false) {
+  async canRegister(provider: string, invite?: { id: string } | false) {
     if (
       process.env.DISABLE_REGISTRATION !== 'true' ||
-      provider === Provider.GENERIC ||
-      invited
+      provider === Provider.GENERIC
+    ) {
+      return true;
+    }
+
+    if (
+      invite &&
+      invite.id &&
+      !(await this._organizationService.isInviteUsed(invite.id))
     ) {
       return true;
     }
@@ -66,7 +73,7 @@ export class AuthService {
         if (
           !(await this.canRegister(
             provider,
-            !!addToOrg && typeof addToOrg !== 'boolean'
+            addToOrg && typeof addToOrg !== 'boolean' ? addToOrg : false
           ))
         ) {
           throw new Error('Registration is disabled');
@@ -137,7 +144,7 @@ export class AuthService {
       ip,
       userAgent,
       pixel,
-      !!addToOrg && typeof addToOrg !== 'boolean'
+      addToOrg && typeof addToOrg !== 'boolean' ? addToOrg : false
     );
 
     const addedOrg =
@@ -186,7 +193,7 @@ export class AuthService {
     ip: string,
     userAgent: string,
     pixel?: ReturnType<TrackService['identify']>,
-    invited = false
+    invite: { id: string } | false = false
   ) {
     const providerInstance = this._providerManager.getProvider(provider);
     const providerToken = await this.loadProviderToken(
@@ -218,7 +225,7 @@ export class AuthService {
       }
     }
 
-    if (!(await this.canRegister(provider, invited))) {
+    if (!(await this.canRegister(provider, invite))) {
       throw new Error('Registration is disabled');
     }
 

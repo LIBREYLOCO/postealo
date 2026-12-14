@@ -30,6 +30,10 @@ export class OrganizationService {
     );
   }
 
+  isInviteUsed(id: string) {
+    return this._organizationRepository.isInviteUsed(id);
+  }
+
   async getCount() {
     return this._organizationRepository.getCount();
   }

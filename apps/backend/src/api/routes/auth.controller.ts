@@ -48,7 +48,7 @@ export class AuthController {
     return {
       register: await this._authService.canRegister(
         Provider.LOCAL as string,
-        !!this._authService.getOrgFromCookie(
+        this._authService.getOrgFromCookie(
           typeof invite === 'string' ? invite : undefined
         )
       ),
