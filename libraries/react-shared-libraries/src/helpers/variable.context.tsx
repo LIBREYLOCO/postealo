@@ -27,6 +27,7 @@ interface VariableContextInterface {
   telegramBotName: string;
   neynarClientId: string;
   appleClientId: string;
+  googleLoginEnabled?: boolean;
   isSecured: boolean;
   disableImageCompression: boolean;
   disableXAnalytics: boolean;
@@ -68,6 +69,7 @@ const VariableContext = createContext({
   linkedinPixelEvents: '',
   neynarClientId: '',
   appleClientId: '',
+  googleLoginEnabled: false,
   disableImageCompression: false,
   disableXAnalytics: false,
   language: '',
