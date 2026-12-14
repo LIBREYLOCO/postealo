@@ -177,6 +177,14 @@ export class UsersRepository {
     });
   }
 
+  setProviderId(userId: string, providerId: string) {
+    return this._user.model.user.update({
+      where: { id: userId },
+      data: { providerId },
+      select: { id: true },
+    });
+  }
+
   getUserByProvider(providerId: string, provider: Provider) {
     return this._user.model.user.findFirst({
       where: {

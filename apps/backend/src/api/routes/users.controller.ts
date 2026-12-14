@@ -114,6 +114,9 @@ export class UsersController {
       isLifetime: !!organization?.subscription?.isLifetime,
       admin: !!user.isSuperAdmin,
       impersonate: !!impersonate,
+      googleLinked:
+        user.providerName === 'GOOGLE' ||
+        !!user.providerId?.startsWith('google:'),
       isTrailing: !process.env.STRIPE_PUBLISHABLE_KEY
         ? false
         : organization?.isTrailing,
@@ -128,6 +131,37 @@ export class UsersController {
         ? organization?.apiKey
         : '',
     };
+  }
+
+  // POSTEALO: link / unlink a Google login to this email/password account
+  @Get('/google-link')
+  async googleLinkUrl(@GetUserFromRequest() user: User) {
+    try {
+      return await this._authService.googleLinkUrl(user.id);
+    } catch (e: any) {
+      throw new HttpException(e.message, 400);
+    }
+  }
+
+  @Post('/google-link')
+  async googleLink(
+    @GetUserFromRequest() user: User,
+    @Body() body: { code: string; state: string }
+  ) {
+    try {
+      return await this._authService.linkGoogle(
+        user,
+        String(body?.code || ''),
+        String(body?.state || '')
+      );
+    } catch (e: any) {
+      throw new HttpException(e.message, 400);
+    }
+  }
+
+  @Post('/google-unlink')
+  async googleUnlink(@GetUserFromRequest() user: User) {
+    return this._authService.unlinkGoogle(user);
   }
 
   @Get('/personal')

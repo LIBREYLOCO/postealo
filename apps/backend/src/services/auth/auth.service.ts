@@ -16,6 +16,8 @@ import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id'
 import { TrackService } from '@gitroom/nestjs-libraries/track/track.service';
 import { TrackEnum } from '@gitroom/nestjs-libraries/user/track.enum';
 
+const GOOGLE_LINK_PREFIX = 'google:';
+
 @Injectable()
 export class AuthService {
   constructor(
@@ -195,6 +197,17 @@ export class AuthService {
       return user;
     }
 
+    // POSTEALO: an email/password account that linked its Google login
+    if (provider === Provider.GOOGLE) {
+      const linked = await this._userService.getUserByProvider(
+        `${GOOGLE_LINK_PREFIX}${providerUser.id}`,
+        Provider.LOCAL
+      );
+      if (linked) {
+        return linked;
+      }
+    }
+
     if (!(await this.canRegister(provider))) {
       throw new Error('Registration is disabled');
     }
@@ -233,6 +246,67 @@ export class AuthService {
     }
 
     return create.users[0].user;
+  }
+
+  // POSTEALO: link a Google login to the signed-in email/password account,
+  // so only its owner (already signed in) can attach a Google identity
+  async googleLinkUrl(userId: string) {
+    if (!process.env.YOUTUBE_CLIENT_ID) {
+      throw new Error('Google sign-in is not configured');
+    }
+    const state = `link-google-${makeSecureId(32)}`;
+    await ioRedis.set(`linkGoogle:${state}`, userId, 'EX', 600);
+    const url = await this._providerManager
+      .getProvider(Provider.GOOGLE)
+      .generateLink({ state });
+    return { url };
+  }
+
+  async linkGoogle(user: User, code: string, state: string) {
+    if (!state || !code) {
+      throw new Error('Invalid Google response');
+    }
+    const key = `linkGoogle:${state}`;
+    const owner = await ioRedis.get(key);
+    if (!owner || owner !== user.id) {
+      throw new Error('This Google link expired, please try again');
+    }
+    await ioRedis.del(key);
+
+    if (user.providerName !== Provider.LOCAL) {
+      throw new Error('Only email and password accounts can link Google');
+    }
+
+    const provider = this._providerManager.getProvider(Provider.GOOGLE);
+    const token = await provider.getToken(code);
+    const googleUser = await provider.getUser(token);
+    if (!googleUser || !googleUser.id) {
+      throw new Error('Could not read the Google account');
+    }
+
+    const linkedId = `${GOOGLE_LINK_PREFIX}${googleUser.id}`;
+    const taken =
+      (await this._userService.getUserByProvider(
+        googleUser.id,
+        Provider.GOOGLE
+      )) ||
+      (await this._userService.getUserByProvider(linkedId, Provider.LOCAL));
+    if (taken && taken.id !== user.id) {
+      throw new Error('This Google account is already linked to another user');
+    }
+
+    await this._userService.setProviderId(user.id, linkedId);
+    return { email: googleUser.email };
+  }
+
+  async unlinkGoogle(user: User) {
+    if (
+      user.providerName === Provider.LOCAL &&
+      user.providerId?.startsWith(GOOGLE_LINK_PREFIX)
+    ) {
+      await this._userService.setProviderId(user.id, '');
+    }
+    return { ok: true };
   }
 
   private async storeProviderToken(provider: string, token: string) {

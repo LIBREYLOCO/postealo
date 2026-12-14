@@ -48,6 +48,10 @@ export class UsersService {
     return this._usersRepository.getUserByProvider(providerId, provider);
   }
 
+  setProviderId(userId: string, providerId: string) {
+    return this._usersRepository.setProviderId(userId, providerId);
+  }
+
   async switchUser(
     currentUserId: string,
     targetUserId: string,
