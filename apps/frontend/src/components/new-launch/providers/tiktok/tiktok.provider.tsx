@@ -480,6 +480,10 @@ const TikTokSettings: FC<{
               'This video will be classified as Branded Content.'
             )}
           </div>
+        </div>
+        {/* always shown on a direct post: TikTok requires the notice and the
+            creator's consent whether or not the content is disclosed */}
+        <div className="mt-[20px] flex flex-col gap-[10px]">
           {(
             <div className="my-[10px] text-[14px] text-balance">
               {t(
