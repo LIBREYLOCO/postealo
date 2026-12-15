@@ -77,6 +77,8 @@ export class TikTokDto {
   })
   title: string;
 
+  // TikTok requires the creator to choose it, with no default, on a direct post
+  @ValidateIf((p) => p.content_posting_method !== 'UPLOAD')
   @IsIn([
     'PUBLIC_TO_EVERYONE',
     'MUTUAL_FOLLOW_FRIENDS',
