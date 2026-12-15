@@ -24,6 +24,7 @@ import { createReadStream } from 'fs';
 import { getSsrfSafeDispatcher } from '@gitroom/nestjs-libraries/dtos/webhooks/ssrf.safe.dispatcher';
 import { Integration } from '@prisma/client';
 import { Rules } from '@gitroom/nestjs-libraries/chat/rules.description.decorator';
+import { DashboardFunction } from '@gitroom/nestjs-libraries/integrations/dashboard.function.decorator';
 
 @Rules(
   [
@@ -417,6 +418,45 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
       expiresIn: Math.min(Number(expires_in) || 7200, 7200),
       picture: avatar_url,
       username: username,
+    };
+  }
+
+  // What TikTok lets this creator do right now, shown in the post form as its
+  // Content Sharing Guidelines ask: nickname, privacy options, interactions
+  // turned off in the TikTok app and the longest video allowed.
+  @DashboardFunction()
+  async creatorInfo(accessToken: string) {
+    const { data, error } = await (
+      await fetch(
+        'https://open.tiktokapis.com/v2/post/publish/creator_info/query/',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json; charset=UTF-8',
+            Authorization: `Bearer ${accessToken}`,
+          },
+        }
+      )
+    ).json();
+
+    if (!data || (error?.code && error.code !== 'ok')) {
+      return {
+        error: error?.message || error?.code || 'creator_info failed',
+        // spam_risk_too_many_posts and friends: the creator cannot post now
+        canPost: false,
+      };
+    }
+
+    return {
+      canPost: true,
+      nickname: data.creator_nickname || '',
+      username: data.creator_username || '',
+      avatar: data.creator_avatar_url || '',
+      privacyLevelOptions: (data.privacy_level_options || []) as string[],
+      commentDisabled: !!data.comment_disabled,
+      duetDisabled: !!data.duet_disabled,
+      stitchDisabled: !!data.stitch_disabled,
+      maxVideoPostDurationSec: Number(data.max_video_post_duration_sec) || 0,
     };
   }
 

@@ -2,8 +2,35 @@
 
 import {
   FC,
+  useEffect,
   useMemo,
+  useState,
 } from 'react';
+import { useCustomProviderFunction } from '@gitroom/frontend/components/launches/helpers/use.custom.provider.function';
+import { useMediaDirectory } from '@gitroom/react/helpers/use.media.directory';
+
+type CreatorInfo = {
+  canPost: boolean;
+  error?: string;
+  nickname?: string;
+  username?: string;
+  avatar?: string;
+  privacyLevelOptions?: string[];
+  commentDisabled?: boolean;
+  duetDisabled?: boolean;
+  stitchDisabled?: boolean;
+  maxVideoPostDurationSec?: number;
+};
+
+// Length of a video, read from its metadata in the browser
+const videoDuration = (src: string) =>
+  new Promise<number>((resolve) => {
+    const video = document.createElement('video');
+    video.preload = 'metadata';
+    video.onloadedmetadata = () => resolve(video.duration || 0);
+    video.onerror = () => resolve(0);
+    video.src = src;
+  });
 import {
   PostComment,
   withProvider,
@@ -23,9 +50,13 @@ import { TikTokLocationSelector } from '@gitroom/frontend/components/new-launch/
 const TikTokSettings: FC<{
   values?: any;
 }> = (props) => {
-  const { watch, register } = useSettings();
+  const { watch, register, setValue } = useSettings();
   const { value, integration } = useIntegration();
   const t = useT();
+  const customFunc = useCustomProviderFunction();
+  const mediaDir = useMediaDirectory();
+  const [creator, setCreator] = useState<CreatorInfo | undefined>();
+  const [duration, setDuration] = useState(0);
 
   // Music and location come from the Business API (v1.3) - the legacy Content
   // Posting API used by the "tiktok" identifier has no such fields.
@@ -50,6 +81,46 @@ const TikTokSettings: FC<{
   // stay mounted and registered: their values must survive the switch, and
   // TikTokDto still requires most of them at save time.
   const directPostOnly = clsx(isUploadMode && 'invisible h-0 overflow-hidden');
+
+  // TikTok's Content Sharing Guidelines: the form follows what TikTok says
+  // this creator can do, asked again each time the form opens
+  const isLegacyTikTok = integration?.identifier === 'tiktok';
+  useEffect(() => {
+    if (!isLegacyTikTok || !integration?.id) {
+      return;
+    }
+    customFunc
+      .get('creatorInfo')
+      .then((info: CreatorInfo) => setCreator(info || undefined))
+      .catch(() => setCreator(undefined));
+  }, [integration?.id, isLegacyTikTok]);
+
+  const videoPath = isVideo ? value?.[0]?.image?.[0]?.path : undefined;
+  useEffect(() => {
+    if (!videoPath) {
+      setDuration(0);
+      return;
+    }
+    videoDuration(mediaDir.set(videoPath)).then(setDuration);
+  }, [videoPath]);
+
+  const tooLong =
+    !!creator?.maxVideoPostDurationSec &&
+    duration > creator.maxVideoPostDurationSec;
+
+  // interactions the creator turned off in the TikTok app cannot be enabled
+  useEffect(() => {
+    if (creator?.commentDisabled) setValue('comment', false);
+    if (creator?.duetDisabled) setValue('duet', false);
+    if (creator?.stitchDisabled) setValue('stitch', false);
+  }, [creator]);
+
+  const consent = watch('consent');
+  useEffect(() => {
+    if ((tooLong || creator?.canPost === false) && consent) {
+      setValue('consent', false);
+    }
+  }, [tooLong, creator?.canPost]);
 
   const tiktokRestrictionNotice = useMemo(() => {
     if (!hasMedia || !isVideo) return null;
@@ -132,6 +203,52 @@ const TikTokSettings: FC<{
           <div>{tiktokRestrictionNotice}</div>
         </div>
       )}
+      {isLegacyTikTok && creator?.canPost && (
+        <div className="mb-[18px] flex items-center gap-[10px] text-[14px]">
+          {!!creator.avatar && (
+            <img
+              src={creator.avatar}
+              alt=""
+              className="w-[32px] h-[32px] rounded-full"
+            />
+          )}
+          <div>
+            {t('tiktok_posting_to', 'Posting to TikTok as')}{' '}
+            <strong>{creator.nickname}</strong>
+            {!!creator.username && (
+              <span className="opacity-70"> (@{creator.username})</span>
+            )}
+          </div>
+        </div>
+      )}
+      {isLegacyTikTok && creator?.canPost === false && (
+        <div className="mb-[18px] text-[14px] text-red-400">
+          {t(
+            'tiktok_cannot_post_now',
+            'TikTok does not allow this account to post right now. Please try again later.'
+          )}
+          {creator.error ? ` (${creator.error})` : ''}
+        </div>
+      )}
+      {!!creator?.maxVideoPostDurationSec && isVideo && (
+        <div
+          className={clsx(
+            'mb-[18px] text-[14px]',
+            tooLong && 'text-red-400'
+          )}
+        >
+          {tooLong
+            ? t(
+                'tiktok_video_too_long',
+                'This video is longer than TikTok allows for this account'
+              ) +
+              ` (${Math.round(duration)} s / ${
+                creator.maxVideoPostDurationSec
+              } s).`
+            : t('tiktok_max_video_duration', 'Maximum video length') +
+              `: ${creator.maxVideoPostDurationSec} s`}
+        </div>
+      )}
       {isTitle && <Input label="Title" {...register('title')} maxLength={89} />}
       <div className={directPostOnly}>
         <Select
@@ -142,7 +259,13 @@ const TikTokSettings: FC<{
           })}
         >
           <option value="">{t('select', 'Select')}</option>
-          {privacyLevel.map((item) => (
+          {privacyLevel
+            .filter(
+              (item) =>
+                !creator?.privacyLevelOptions?.length ||
+                creator.privacyLevelOptions.includes(item.value)
+            )
+            .map((item) => (
             <option
               key={item.value}
               value={item.value}
@@ -242,7 +365,7 @@ const TikTokSettings: FC<{
           <Checkbox
             variant="hollow"
             label={t('label_duet', 'Allow Duet')}
-            disabled={isUploadMode}
+            disabled={isUploadMode || !!creator?.duetDisabled}
             {...register('duet', {
               value: false,
             })}
@@ -250,7 +373,7 @@ const TikTokSettings: FC<{
           <Checkbox
             label={t('label_stitch', 'Allow Stitch')}
             variant="hollow"
-            disabled={isUploadMode}
+            disabled={isUploadMode || !!creator?.stitchDisabled}
             {...register('stitch', {
               value: false,
             })}
@@ -269,9 +392,9 @@ const TikTokSettings: FC<{
           <Checkbox
             label={t('label_comments', 'Allow Comments')}
             variant="hollow"
-            disabled={isUploadMode}
+            disabled={isUploadMode || !!creator?.commentDisabled}
             {...register('comment', {
-              value: true,
+              value: false,
             })}
           />
           <Checkbox
@@ -385,6 +508,19 @@ const TikTokSettings: FC<{
                 ) : undefined,
               ].filter((f) => f)}
             </div>
+          )}
+          {!isUploadMode && (
+            <Checkbox
+              variant="hollow"
+              disabled={tooLong || creator?.canPost === false}
+              label={t(
+                'tiktok_consent',
+                'I have reviewed the preview and agree to post this content to my TikTok account'
+              )}
+              {...register('consent', {
+                value: false,
+              })}
+            />
           )}
         </div>
       </div>

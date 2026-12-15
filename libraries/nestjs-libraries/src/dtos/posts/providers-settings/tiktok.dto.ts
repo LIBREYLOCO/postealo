@@ -177,4 +177,19 @@ export class TikTokDto {
       'Only use "UPLOAD" when the user explicitly asks to review or edit the post inside the TikTok app before publishing.',
   })
   content_posting_method: 'DIRECT_POST' | 'UPLOAD';
+
+  // Set by the post form, which asks the creator to agree before a direct
+  // post as TikTok's Content Sharing Guidelines require. API clients that do
+  // not send it are not affected.
+  @ValidateIf(
+    (p) => p.content_posting_method !== 'UPLOAD' && p.consent !== undefined
+  )
+  @IsIn([true], {
+    message: 'Confirm that you agree to post this content to TikTok',
+  })
+  @JSONSchema({
+    description:
+      'Optional. Only the POSTEALO post form sends it: true once the creator agreed to post the content.',
+  })
+  consent?: boolean;
 }
