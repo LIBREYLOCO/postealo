@@ -26,6 +26,11 @@ export default async function AuthLayout({
           <div className="w-full max-w-[440px] mx-auto justify-center gap-[20px] h-full flex flex-col text-white">
             <LogoTextComponent />
             <div className="flex">{children}</div>
+            <nav className="flex flex-wrap gap-x-[16px] gap-y-[6px] text-[13px] text-[#9a9893] pt-[8px]">
+              <a href="/" className="hover:underline">Inicio</a>
+              <a href="/privacidad" className="hover:underline">Aviso de privacidad</a>
+              <a href="/terminos" className="hover:underline">Términos de uso</a>
+            </nav>
           </div>
         </div>
         <div className="flex-1 hidden lg:flex flex-col items-center justify-center gap-[28px] text-center">

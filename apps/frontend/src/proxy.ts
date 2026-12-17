@@ -47,7 +47,8 @@ export async function proxy(request: NextRequest) {
     nextUrl.pathname.startsWith('/p/') ||
     nextUrl.pathname.startsWith('/provider/') ||
     nextUrl.pathname.startsWith('/icons/') ||
-    // the public legal pages (privacy notice and terms)
+    // the public home and legal pages (privacy notice and terms)
+    nextUrl.pathname === '/inicio' ||
     nextUrl.pathname === '/privacidad' ||
     nextUrl.pathname === '/terminos' ||
     // the links of the review ask email, signed in or not
@@ -100,6 +101,13 @@ export async function proxy(request: NextRequest) {
 
   const org = nextUrl.searchParams.get('org');
   const url = new URL(nextUrl).search;
+
+  // signed-out visitors of the root see the public home page
+  if (nextUrl.pathname === '/' && !authCookie && !org && !url) {
+    return NextResponse.rewrite(new URL('/inicio', nextUrl.href), {
+      request: { headers: requestHeaders },
+    });
+  }
   if (!nextUrl.pathname.startsWith('/auth') && !authCookie) {
     const providers = ['google', 'settings'];
     const findIndex = providers.find((p) => nextUrl.href.indexOf(p) > -1);
